@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "SHWE MART",
   webDir: "public",
   server: {
-    url: "http://192.168.1.131:3000",
+    url: "https://e-commerce-system-le78.vercel.app",
     cleartext: true,
   },
 };
