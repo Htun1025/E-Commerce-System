@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -21,7 +21,7 @@ interface SessionUser {
   role: string;
 }
 
-export function Navbar() {
+function NavbarInner() {
   const pathname = usePathname();
   const router = useRouter();
   const { items } = useCart();
@@ -197,5 +197,13 @@ export function Navbar() {
         </aside>
       </div>
     </>
+  );
+}
+
+export function Navbar() {
+  return (
+    <Suspense fallback={null}>
+      <NavbarInner />
+    </Suspense>
   );
 }
