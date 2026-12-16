@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
-import { OrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 
-const ALLOWED_STATUSES = new Set<OrderStatus>(Object.values(OrderStatus));
+const ORDER_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "DELIVERING",
+  "DELIVERED",
+  "CANCELLED",
+] as const;
+
+type OrderStatusValue = (typeof ORDER_STATUSES)[number];
+
+const ALLOWED_STATUSES = new Set<string>(ORDER_STATUSES);
 
 export async function PATCH(
   request: Request,
@@ -27,7 +36,7 @@ export async function PATCH(
 
     const { id } = await context.params;
     const body = await request.json();
-    const rawStatus = String(body.status || "").trim() as OrderStatus;
+    const rawStatus = String(body.status || "").trim();
 
     if (!ALLOWED_STATUSES.has(rawStatus)) {
       return NextResponse.json(
@@ -38,7 +47,7 @@ export async function PATCH(
 
     const updated = await db.order.update({
       where: { id },
-      data: { status: rawStatus },
+      data: { status: rawStatus as OrderStatusValue },
     });
 
     return NextResponse.json({ success: true, data: updated });

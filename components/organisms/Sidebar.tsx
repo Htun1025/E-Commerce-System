@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  PackageSearch,
   Store,
   ShoppingCart,
   Package,
@@ -15,28 +16,43 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/shop", label: "Storefront", icon: Store },
+  { href: "/admin-dashboard", label: "Admin-Dashboard", icon: LayoutDashboard },
+  { href: "/products", label: "Products", icon: PackageSearch },
+  { href: "/dashboard", label: "Store", icon: Store },
   { href: "/cart", label: "Cart", icon: ShoppingCart },
   { href: "/orders", label: "Orders", icon: Package },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
   const renderLinks = (isMobileDrawer: boolean) => (
     <nav className="flex-1 px-2.5 py-4 space-y-1.5 overflow-y-auto">
-      {NAV_ITEMS.map((item) => {
+      {NAV_ITEMS.map((item, idx) => {
         const Icon = item.icon;
         const active =
-          pathname === item.href ||
-          (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+          mounted &&
+          (pathname === item.href || pathname.startsWith(`${item.href}/`));
 
         return (
           <Link
-            key={item.href}
+            key={`${item.href}-${item.label}-${idx}`}
             href={item.href}
             onClick={() => {
               if (isMobileDrawer) setMobileOpen(false);
@@ -88,7 +104,9 @@ export function Sidebar() {
       {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div
+          <button
+            type="button"
+            aria-label="Menu ပိတ်ရန်"
             className="fixed inset-0 bg-black/50"
             onClick={() => setMobileOpen(false)}
           />

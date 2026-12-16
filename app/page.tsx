@@ -1,11 +1,21 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
 
-export default async function RootPage() {
+async function RootRedirect(): Promise<never> {
   const user = await getSessionUser();
+
   if (!user) {
     redirect("/auth/login");
   }
 
   redirect("/dashboard");
+}
+
+export default function RootPage() {
+  return (
+    <Suspense fallback={<div className="p-4">Loading...</div>}>
+      <RootRedirect />
+    </Suspense>
+  );
 }

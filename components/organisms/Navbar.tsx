@@ -75,7 +75,7 @@ export function Navbar() {
             </button>
 
             <Link
-              href="/"
+              href="/dashboard"
               className="flex items-center gap-2 font-bold text-sm sm:text-base text-main whitespace-nowrap shrink-0"
             >
               <span className="w-2.5 h-2.5 rounded-full bg-brand shrink-0" />
@@ -130,7 +130,16 @@ export function Navbar() {
 
             <nav className="p-3 flex flex-col gap-1.5 text-sm">
               <Link
-                href="/"
+                href="/admin-dashboard"
+                onClick={() => setDrawerOpen(false)}
+                className="min-h-11 px-3 py-2 rounded-btn text-main hover:bg-muted flex items-center gap-3 transition"
+              >
+                <LayoutDashboard className="w-4 h-4 text-subtle" />
+                <span>Admin-Dashboard</span>
+              </Link>
+
+              <Link
+                href="/store"
                 onClick={() => setDrawerOpen(false)}
                 className="min-h-11 px-3 py-2 rounded-btn text-main hover:bg-muted flex items-center gap-3 transition"
               >

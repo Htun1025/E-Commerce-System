@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   OfflineBanner,
   useNetworkStatus,
@@ -26,6 +27,8 @@ export function ProductGridSection({
   const [displayProducts, setDisplayProducts] =
     useState<ProductItem[]>(products);
   const [usingCache, setUsingCache] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("ALL");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -44,7 +47,6 @@ export function ProductGridSection({
       return;
     }
 
-    // Server products empty or offline fallback to local cache
     try {
       const cachedRaw = window.localStorage.getItem(PRODUCTS_CACHE_KEY);
       if (cachedRaw) {
@@ -59,6 +61,23 @@ export function ProductGridSection({
     }
   }, [products]);
 
+  const categories = [
+    "ALL",
+    ...Array.from(
+      new Set(displayProducts.map((p) => p.category).filter(Boolean)),
+    ),
+  ];
+
+  const filteredProducts = displayProducts.filter((item) => {
+    const matchesCategory =
+      selectedCategory === "ALL" || item.category === selectedCategory;
+    const matchesQuery =
+      !search.trim() ||
+      item.name.toLowerCase().includes(search.trim().toLowerCase()) ||
+      item.category.toLowerCase().includes(search.trim().toLowerCase());
+    return matchesCategory && matchesQuery;
+  });
+
   return (
     <section className="w-full space-y-4">
       <OfflineBanner />
@@ -72,7 +91,85 @@ export function ProductGridSection({
         </div>
       )}
 
-      {/* ဒီနေရာမှာ သင့်ရှိပြီးသား filter bar နဲ့ product cards grid ကို displayProducts နဲ့ render လုပ်ပါ */}
+      {/* Search & Category Filter */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Product ရှာရန်..."
+          className="w-full sm:max-w-xs px-3.5 py-2 rounded-btn bg-surface text-main border border-line text-sm focus:outline-none focus:border-brand"
+        />
+
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 rounded-btn text-xs font-medium border whitespace-nowrap transition ${
+                  active
+                    ? "bg-brand text-white border-brand"
+                    : "bg-surface text-main border-line hover:bg-muted"
+                }`}
+              >
+                {cat === "ALL" ? "အားလုံး" : cat}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Product Cards Grid */}
+      {filteredProducts.length === 0 ? (
+        <div className="rounded-xl border border-line bg-surface p-6 text-sm text-subtle">
+          ပြသရန် Product မရှိသေးပါ။
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {filteredProducts.map((product) => (
+            <Link
+              key={product.id}
+              href={`/products/${product.id}`}
+              className="group rounded-xl border border-line bg-surface p-3.5 flex flex-col justify-between gap-3 hover:border-brand transition"
+            >
+              <div className="space-y-2.5">
+                <div className="aspect-square w-full rounded-lg bg-muted overflow-hidden flex items-center justify-center">
+                  {product.image ? (
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition"
+                    />
+                  ) : (
+                    <span className="text-xs text-subtle">No Image</span>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-xs text-subtle truncate">
+                    {product.category}
+                  </p>
+                  <h2 className="text-sm font-semibold text-main line-clamp-2">
+                    {product.name}
+                  </h2>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-line flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-main">
+                  {product.price.toLocaleString()} Ks
+                </span>
+                <span className="text-xs text-subtle">
+                  Stock: {product.stock}
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
