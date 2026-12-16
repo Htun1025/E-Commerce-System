@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { formatMMK } from "@/lib/formatCurrency";
@@ -25,30 +25,62 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [addedNotice, setAddedNotice] = useState(false);
+  const [imgError, setImgError] = useState(false);
+
+  const noticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (noticeTimeoutRef.current) {
+        clearTimeout(noticeTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const id = params?.id;
+    if (!id) {
+      setLoading(false);
+      setNotFound(true);
+      return;
+    }
+
+    const controller = new AbortController();
+
     async function loadProduct() {
+      setLoading(true);
+      setNotFound(false);
+      setImgError(false);
+
       try {
-        const res = await fetch(`/api/products/${params.id}`);
+        const res = await fetch(`/api/products/${encodeURIComponent(id)}`, {
+          signal: controller.signal,
+        });
         const json = await res.json();
 
         if (!res.ok || !json.success || !json.data) {
           setNotFound(true);
+          setProduct(null);
           return;
         }
 
         setProduct(json.data);
-      } catch {
-        setNotFound(true);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setNotFound(true);
+          setProduct(null);
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
-    if (params.id) {
-      loadProduct();
-    }
-  }, [params.id]);
+    loadProduct();
+
+    return () => controller.abort();
+  }, [params?.id]);
 
   if (loading) {
     return (
@@ -76,16 +108,25 @@ export default function ProductDetailPage() {
     );
   }
 
+  const isOutOfStock = product.stock <= 0;
+
   function handleAddToCart() {
-    if (!product) return;
+    if (!product || isOutOfStock) return;
+
     addItem({
       productId: product.id,
       name: product.name,
       price: product.price,
       image: product.image,
     });
+
     setAddedNotice(true);
-    setTimeout(() => setAddedNotice(false), 2000);
+    if (noticeTimeoutRef.current) {
+      clearTimeout(noticeTimeoutRef.current);
+    }
+    noticeTimeoutRef.current = setTimeout(() => {
+      setAddedNotice(false);
+    }, 2000);
   }
 
   return (
@@ -98,12 +139,17 @@ export default function ProductDetailPage() {
       </Link>
 
       <div className="bg-surface text-main border border-line rounded-card p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="bg-muted rounded-btn overflow-hidden">
-          <img
-            src={product.image}
-            alt={product.name}
-            className="w-full h-80 object-cover"
-          />
+        <div className="bg-muted rounded-btn overflow-hidden flex items-center justify-center h-80">
+          {product.image && !imgError ? (
+            <img
+              src={product.image}
+              alt={product.name}
+              onError={() => setImgError(true)}
+              className="w-full h-80 object-cover"
+            />
+          ) : (
+            <span className="text-xs text-subtle">ပုံမရှိပါ</span>
+          )}
         </div>
 
         <div className="flex flex-col justify-between space-y-6">
@@ -117,7 +163,7 @@ export default function ProductDetailPage() {
             </p>
             <p className="text-xs text-subtle">
               လက်ကျန် (Stock):{" "}
-              {product.stock > 0 ? `${product.stock} ခု` : "ကုန်နေပါသည်"}
+              {!isOutOfStock ? `${product.stock} ခု` : "ကုန်နေပါသည်"}
             </p>
             <p className="text-sm text-subtle leading-relaxed pt-2 border-t border-line">
               {product.description || "အသေးစိတ် ဖော်ပြချက် မရှိသေးပါ။"}
@@ -127,12 +173,10 @@ export default function ProductDetailPage() {
           <div className="space-y-2">
             <Button
               onClick={handleAddToCart}
-              disabled={product.stock === 0}
+              disabled={isOutOfStock}
               className="w-full"
             >
-              {product.stock > 0
-                ? "ခြင်းတောင်းထဲထည့်မည်"
-                : "ပစ္စည်းကုန်နေပါသည်"}
+              {!isOutOfStock ? "ခြင်းတောင်းထဲထည့်မည်" : "ပစ္စည်းကုန်နေပါသည်"}
             </Button>
             {addedNotice && (
               <p className="text-xs text-success font-medium">
