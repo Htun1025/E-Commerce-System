@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { scryptSync, timingSafeEqual } from "crypto";
+import { db } from "@/lib/db";
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  const [salt, keyHex] = storedHash.split(":");
+  if (!salt || !keyHex) return false;
+
+  const keyBuf = Buffer.from(keyHex, "hex");
+  const derivedBuf = scryptSync(password, salt, 64);
+
+  if (keyBuf.length !== derivedBuf.length) return false;
+  return timingSafeEqual(keyBuf, derivedBuf);
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const phone = String(body.phone || "").trim();
+    const password = String(body.password || "");
+
+    if (!phone || !password) {
+      return NextResponse.json(
+        { success: false, message: "ဖုန်းနံပါတ်နှင့် စကားဝှက် ဖြည့်သွင်းပါ" },
+        { status: 400 }
+      );
+    }
+
+    const user = await db.user.findUnique({
+      where: { phone },
+    });
+
+    if (!user || !verifyPassword(password, user.password)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "ဖုန်းနံပါတ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်",
+        },
+        { status: 401 }
+      );
+    }
+
+    const response = NextResponse.json({
+      success: true,
+      data: {
+        id: user.id,
+        name: user.name,
+        phone: user.phone,
+        role: user.role,
+      },
+    });
+
+    response.cookies.set("shwemart_session", user.id, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7, // 7 days
+    });
+
+    return response;
+  } catch {
+    return NextResponse.json(
+      { success: false, message: "Login ဝင်ရာတွင် အမှားအယွင်း ရှိနေပါသည်" },
+      { status: 500 }
+    );
+  }
+}
