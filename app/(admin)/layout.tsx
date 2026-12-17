@@ -1,11 +1,8 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 
-export default async function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function AdminGuard({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -17,4 +14,16 @@ export default async function AdminLayout({
   }
 
   return <>{children}</>;
+}
+
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm">Loading...</div>}>
+      <AdminGuard>{children}</AdminGuard>
+    </Suspense>
+  );
 }
