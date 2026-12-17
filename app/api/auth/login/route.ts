@@ -3,14 +3,21 @@ import { scryptSync, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 
 function verifyPassword(password: string, storedHash: string): boolean {
-  const [salt, keyHex] = storedHash.split(":");
-  if (!salt || !keyHex) return false;
+  try {
+    if (!storedHash || !storedHash.includes(":")) return false;
+    const [salt, keyHex] = storedHash.split(":");
+    if (!salt || !keyHex) return false;
 
-  const keyBuf = Buffer.from(keyHex, "hex");
-  const derivedBuf = scryptSync(password, salt, 64);
+    const keyBuf = Buffer.from(keyHex, "hex");
+    if (keyBuf.length === 0) return false;
 
-  if (keyBuf.length !== derivedBuf.length) return false;
-  return timingSafeEqual(keyBuf, derivedBuf);
+    const derivedBuf = scryptSync(password, salt, 64);
+    if (keyBuf.length !== derivedBuf.length) return false;
+
+    return timingSafeEqual(keyBuf, derivedBuf);
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(request: Request) {
@@ -62,7 +69,8 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch {
+  } catch (error) {
+    console.error("POST /api/auth/login failed:", error);
     return NextResponse.json(
       { success: false, message: "Login ဝင်ရာတွင် အမှားအယွင်း ရှိနေပါသည်" },
       { status: 500 }
