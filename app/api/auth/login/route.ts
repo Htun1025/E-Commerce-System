@@ -16,25 +16,28 @@ function verifyPassword(password: string, storedHash: string): boolean {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const phone = String(body.phone || "").trim();
+    const username = String(body.username || "").trim();
     const password = String(body.password || "");
 
-    if (!phone || !password) {
+    if (!username || !password) {
       return NextResponse.json(
-        { success: false, message: "ဖုန်းနံပါတ်နှင့် စကားဝှက် ဖြည့်သွင်းပါ" },
+        {
+          success: false,
+          message: "Username နှင့် စကားဝှက် ဖြည့်သွင်းပါ",
+        },
         { status: 400 }
       );
     }
 
     const user = await db.user.findUnique({
-      where: { phone },
+      where: { username },
     });
 
     if (!user || !verifyPassword(password, user.password)) {
       return NextResponse.json(
         {
           success: false,
-          message: "ဖုန်းနံပါတ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်",
+          message: "Username သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်",
         },
         { status: 401 }
       );
@@ -45,6 +48,7 @@ export async function POST(request: Request) {
       data: {
         id: user.id,
         name: user.name,
+        username: user.username,
         phone: user.phone,
         role: user.role,
       },
@@ -54,7 +58,7 @@ export async function POST(request: Request) {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: 60 * 60 * 24 * 7,
     });
 
     return response;

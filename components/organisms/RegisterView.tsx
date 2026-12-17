@@ -7,6 +7,7 @@ import { Button } from "@/components/atoms/Button";
 
 interface RegisterFormValues {
   name: string;
+  username: string;
   phone: string;
   password: string;
 }
@@ -23,6 +24,7 @@ export function RegisterView() {
   } = useForm<RegisterFormValues>({
     defaultValues: {
       name: "",
+      username: "",
       phone: "",
       password: "",
     },
@@ -36,7 +38,12 @@ export function RegisterView() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          name: values.name.trim(),
+          username: values.username.trim(),
+          phone: values.phone.trim(),
+          password: values.password,
+        }),
       });
       const data = await res.json();
 
@@ -84,7 +91,31 @@ export function RegisterView() {
 
       <div className="space-y-1">
         <input
+          type="text"
+          autoComplete="username"
+          placeholder="Username"
+          {...register("username", {
+            required: "Username ထည့်သွင်းပါ",
+            minLength: {
+              value: 3,
+              message: "Username အနည်းဆုံး ၃ လုံး ရှိရပါမည်",
+            },
+            pattern: {
+              value: /^[a-zA-Z0-9_.-]+$/,
+              message: "Username တွင် စာလုံး၊ ဂဏန်းနှင့် _, ., - သာ သုံးပါ",
+            },
+          })}
+          className={inputClass}
+        />
+        {errors.username && (
+          <p className="text-xs text-danger">{errors.username.message}</p>
+        )}
+      </div>
+
+      <div className="space-y-1">
+        <input
           type="tel"
+          autoComplete="tel"
           placeholder="ဖုန်းနံပါတ် (09xxxxxxxxx)"
           {...register("phone", {
             required: "ဖုန်းနံပါတ် ထည့်သွင်းပါ",
@@ -100,6 +131,7 @@ export function RegisterView() {
       <div className="space-y-1">
         <input
           type="password"
+          autoComplete="new-password"
           placeholder="စကားဝှက် (Password)"
           {...register("password", {
             required: "စကားဝှက် ထည့်သွင်းပါ",

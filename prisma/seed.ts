@@ -1,52 +1,89 @@
 import "dotenv/config";
-import { Pool } from "pg";
+import { randomBytes, scryptSync } from "crypto";
+import { PrismaClient, Role } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@prisma/client";
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const adapter = new PrismaPg(pool);
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("DATABASE_URL is not set");
+}
+
+const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
-async function main() {
-  const count = await prisma.product.count();
-  if (count > 0) return;
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const keyHex = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${keyHex}`;
+}
 
-  await prisma.product.createMany({
-    data: [
-      {
-        name: "Wireless Noise-Cancelling Headphones",
-        description: "Bluetooth 5.3, 30-hour battery life",
-        price: 185000,
-        stock: 15,
-        category: "Electronics",
-        image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600",
+async function upsertUserAccount(params: {
+  name: string;
+  username: string;
+  phone: string;
+  password: string;
+  role: Role;
+}) {
+  const passwordHash = hashPassword(params.password);
+
+  const existingUser = await prisma.user.findFirst({
+    where: {
+      OR: [{ username: params.username }, { phone: params.phone }],
+    },
+  });
+
+  if (existingUser) {
+    return prisma.user.update({
+      where: { id: existingUser.id },
+      data: {
+        name: params.name,
+        username: params.username,
+        phone: params.phone,
+        password: passwordHash,
+        role: params.role,
       },
-      {
-        name: "Minimalist Canvas Backpack",
-        description: "Water-resistant daily commuter bag with laptop sleeve",
-        price: 65000,
-        stock: 25,
-        category: "Fashion",
-        image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600",
-      },
-      {
-        name: "Stainless Steel Pour-Over Kettle",
-        description: "Gooseneck spout for precision brewing",
-        price: 88000,
-        stock: 10,
-        category: "Home",
-        image: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=600",
-      },
-    ],
+    });
+  }
+
+  return prisma.user.create({
+    data: {
+      name: params.name,
+      username: params.username,
+      phone: params.phone,
+      password: passwordHash,
+      role: params.role,
+    },
+  });
+}
+
+async function main() {
+  const admin = await upsertUserAccount({
+    name: process.env.ADMIN_NAME || "SHWE MART Admin",
+    username: process.env.ADMIN_USERNAME || "admin",
+    phone: process.env.ADMIN_PHONE || "09999999999",
+    password: process.env.ADMIN_PASSWORD || "Admin@1234",
+    role: Role.ADMIN,
+  });
+
+  const customer = await upsertUserAccount({
+    name: process.env.CUSTOMER_NAME || "Customer One",
+    username: process.env.CUSTOMER_USERNAME || "customer1",
+    phone: process.env.CUSTOMER_PHONE || "09111111111",
+    password: process.env.CUSTOMER_PASSWORD || "Customer@1234",
+    role: Role.CUSTOMER,
+  });
+
+  console.log("Seeded accounts:", {
+    admin: { id: admin.id, username: admin.username, role: admin.role },
+    customer: { id: customer.id, username: customer.username, role: customer.role },
   });
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
+  .catch((err) => {
+    console.error("Seed error:", err);
     process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();
-    await pool.end();
   });

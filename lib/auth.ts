@@ -14,6 +14,7 @@ export async function getSessionUser() {
       select: {
         id: true,
         name: true,
+        username: true,
         phone: true,
         role: true,
       },

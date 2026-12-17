@@ -15,8 +15,14 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 
-const NAV_ITEMS = [
-  { href: "/admin-dashboard", label: "Admin-Dashboard", icon: LayoutDashboard },
+interface SessionUser {
+  id: string;
+  name: string;
+  phone: string;
+  role: string;
+}
+
+const BASE_NAV_ITEMS = [
   { href: "/products", label: "Products", icon: PackageSearch },
   { href: "/dashboard", label: "Store", icon: Store },
   { href: "/cart", label: "Cart", icon: ShoppingCart },
@@ -28,10 +34,40 @@ export function Sidebar() {
   const [mounted, setMounted] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<SessionUser | null>(null);
+
+  const isAdmin = String(user?.role || "").toUpperCase() === "ADMIN";
+  const navItems = isAdmin
+    ? [
+        {
+          href: "/admin-dashboard",
+          label: "Admin-Dashboard",
+          icon: LayoutDashboard,
+        },
+        ...BASE_NAV_ITEMS,
+      ]
+    : BASE_NAV_ITEMS;
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((json) => {
+        if (active) {
+          setUser(json.data ?? null);
+        }
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -44,7 +80,7 @@ export function Sidebar() {
 
   const renderLinks = (isMobileDrawer: boolean) => (
     <nav className="flex-1 px-2.5 py-4 space-y-1.5 overflow-y-auto">
-      {NAV_ITEMS.map((item, idx) => {
+      {navItems.map((item, idx) => {
         const Icon = item.icon;
         const active =
           mounted &&

@@ -10,6 +10,7 @@ import {
   Store,
   ShoppingCart,
   Package,
+  User,
 } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
 import { Button } from "@/components/atoms/Button";
@@ -17,6 +18,7 @@ import { Button } from "@/components/atoms/Button";
 interface SessionUser {
   id: string;
   name: string;
+  username?: string;
   phone: string;
   role: string;
 }
@@ -29,6 +31,7 @@ function NavbarInner() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
+  const isAdmin = String(user?.role || "").toUpperCase() === "ADMIN";
 
   useEffect(() => {
     let active = true;
@@ -75,7 +78,7 @@ function NavbarInner() {
             </button>
 
             <Link
-              href="/dashboard"
+              href="/store"
               className="flex items-center gap-2 font-bold text-sm sm:text-base text-main whitespace-nowrap shrink-0"
             >
               <span className="w-2.5 h-2.5 rounded-full bg-brand shrink-0" />
@@ -129,14 +132,16 @@ function NavbarInner() {
             </div>
 
             <nav className="p-3 flex flex-col gap-1.5 text-sm">
-              <Link
-                href="/admin-dashboard"
-                onClick={() => setDrawerOpen(false)}
-                className="min-h-11 px-3 py-2 rounded-btn text-main hover:bg-muted flex items-center gap-3 transition"
-              >
-                <LayoutDashboard className="w-4 h-4 text-subtle" />
-                <span>Admin-Dashboard</span>
-              </Link>
+              {isAdmin && (
+                <Link
+                  href="/admin-dashboard"
+                  onClick={() => setDrawerOpen(false)}
+                  className="min-h-11 px-3 py-2 rounded-btn text-main hover:bg-muted flex items-center gap-3 transition"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-subtle" />
+                  <span>Admin-Dashboard</span>
+                </Link>
+              )}
 
               <Link
                 href="/store"
@@ -167,15 +172,29 @@ function NavbarInner() {
                   ({totalQty})
                 </span>
               </Link>
+              {user && (
+                <Link
+                  href="/profile"
+                  onClick={() => setDrawerOpen(false)}
+                  className="min-h-11 px-3 py-2 rounded-btn text-main hover:bg-muted flex items-center gap-3 transition"
+                >
+                  <User className="w-4 h-4 text-subtle" />
+                  <span>Profile</span>
+                </Link>
+              )}
             </nav>
           </div>
 
           <div className="p-3 border-t border-line">
             {user ? (
               <div className="space-y-2">
-                <div className="px-2 text-xs text-subtle truncate">
-                  {user.name || user.phone}
-                </div>
+                <Link
+                  href="/profile"
+                  onClick={() => setDrawerOpen(false)}
+                  className="block px-2 text-xs text-subtle hover:text-main truncate transition"
+                >
+                  {user.name || user.username || user.phone}
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}

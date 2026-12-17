@@ -96,7 +96,7 @@ export function ProductDetailContent() {
         <div className="bg-surface border border-line rounded-card p-6 space-y-3">
           <p className="text-sm text-danger">ရှာဖွေနေသော ပစ္စည်းမရှိပါ။</p>
           <Link
-            href="/"
+            href="/store"
             className="text-sm text-brand font-medium hover:underline"
           >
             Store သို့ ပြန်သွားရန်
@@ -130,7 +130,7 @@ export function ProductDetailContent() {
   return (
     <div className="space-y-6">
       <Link
-        href="/"
+        href="/store"
         className="inline-block text-sm text-subtle hover:text-main"
       >
         ← ပစ္စည်းစာရင်းသို့ ပြန်သွားရန်

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/atoms/Button";
 
 interface LoginFormValues {
-  phone: string;
+  username: string;
   password: string;
 }
 
@@ -22,7 +22,7 @@ export function LoginView() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     defaultValues: {
-      phone: "",
+      username: "",
       password: "",
     },
   });
@@ -35,18 +35,31 @@ export function LoginView() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          username: values.username.trim(),
+          password: values.password,
+        }),
       });
-      const data = await res.json();
 
-      if (!res.ok || (data.success === false && !data.user)) {
+      const data = await res.json();
+      const user = data?.data ?? data?.user ?? null;
+
+      if (!res.ok || data?.success === false || !user) {
         setIsError(true);
-        setMessage(data.message || data.error || "Login မအောင်မြင်ပါ");
+        setMessage(data?.message || data?.error || "Login မအောင်မြင်ပါ");
         return;
       }
 
-      setMessage("အကောင့်ဝင်ပြီးပါပြီ။ Dashboard သို့ သွားနေပါသည်...");
-      router.replace("/dashboard");
+      const role = String(user.role || "").toUpperCase();
+      const targetPath = role === "ADMIN" ? "/admin-dashboard" : "/store";
+
+      setMessage(
+        role === "ADMIN"
+          ? "Admin အကောင့်ဝင်ပြီးပါပြီ။ Admin Dashboard သို့ သွားနေပါသည်..."
+          : "အကောင့်ဝင်ပြီးပါပြီ။ Store သို့ သွားနေပါသည်...",
+      );
+
+      router.replace(targetPath);
       router.refresh();
     } catch {
       setIsError(true);
@@ -65,25 +78,29 @@ export function LoginView() {
       <div>
         <h1 className="text-xl font-bold text-main">Login</h1>
         <p className="text-xs text-subtle mt-1">
-          ဖုန်းနံပါတ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပါ
+          Username နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပါ
         </p>
       </div>
 
       <div className="space-y-1">
         <input
-          type="tel"
-          placeholder="ဖုန်းနံပါတ် (09xxxxxxxxx)"
-          {...register("phone", { required: "ဖုန်းနံပါတ် ထည့်သွင်းပါ" })}
+          type="text"
+          autoComplete="username"
+          placeholder="Username"
+          {...register("username", {
+            required: "Username ထည့်သွင်းပါ",
+          })}
           className={inputClass}
         />
-        {errors.phone && (
-          <p className="text-xs text-danger">{errors.phone.message}</p>
+        {errors.username && (
+          <p className="text-xs text-danger">{errors.username.message}</p>
         )}
       </div>
 
       <div className="space-y-1">
         <input
           type="password"
+          autoComplete="current-password"
           placeholder="စကားဝှက် (Password)"
           {...register("password", {
             required: "စကားဝှက် ထည့်သွင်းပါ",
