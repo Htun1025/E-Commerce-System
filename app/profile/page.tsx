@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { ProfileView } from "@/components/organisms/ProfileView";
 
-export const dynamic = "force-dynamic";
 export const instant = false;
 
 export default async function ProfilePage() {
