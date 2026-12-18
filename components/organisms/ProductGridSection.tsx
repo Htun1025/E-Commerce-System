@@ -128,14 +128,14 @@ export function ProductGridSection({
           ပြသရန် Product မရှိသေးပါ။
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {filteredProducts.map((product) => (
             <Link
               key={product.id}
               href={`/products/${product.id}`}
-              className="group rounded-xl border border-line bg-surface p-3.5 flex flex-col justify-between gap-3 hover:border-brand transition"
+              className="group min-w-0 rounded-xl border border-line bg-surface p-2.5 sm:p-3.5 flex flex-col justify-between gap-2.5 sm:gap-3 hover:border-brand transition"
             >
-              <div className="space-y-2.5">
+              <div className="space-y-2 sm:space-y-2.5 min-w-0">
                 <div className="aspect-square w-full rounded-lg bg-muted overflow-hidden flex items-center justify-center">
                   {product.image ? (
                     <img
@@ -148,21 +148,21 @@ export function ProductGridSection({
                   )}
                 </div>
 
-                <div className="space-y-1">
-                  <p className="text-xs text-subtle truncate">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-[11px] sm:text-xs text-subtle truncate">
                     {product.category}
                   </p>
-                  <h2 className="text-sm font-semibold text-main line-clamp-2">
+                  <h2 className="text-xs sm:text-sm font-semibold text-main line-clamp-2 leading-snug">
                     {product.name}
                   </h2>
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-line flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-main">
+              <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-xs sm:text-sm font-bold text-main">
                   {product.price.toLocaleString()} Ks
                 </span>
-                <span className="text-xs text-subtle">
+                <span className="text-[11px] sm:text-xs text-subtle">
                   Stock: {product.stock}
                 </span>
               </div>

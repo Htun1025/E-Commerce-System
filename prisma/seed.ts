@@ -1,82 +1,65 @@
 import "dotenv/config";
 import { randomBytes, scryptSync } from "crypto";
-import { PrismaClient, Role } from "@prisma/client";
+import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient, Role } from "@prisma/client";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not set");
-}
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl:
+    process.env.NODE_ENV === "production"
+      ? { rejectUnauthorized: false }
+      : undefined,
+});
 
-const adapter = new PrismaPg({ connectionString });
+const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
-  const keyHex = scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${keyHex}`;
-}
-
-async function upsertUserAccount(params: {
-  name: string;
-  username: string;
-  phone: string;
-  password: string;
-  role: Role;
-}) {
-  const passwordHash = hashPassword(params.password);
-
-  const existingUser = await prisma.user.findFirst({
-    where: {
-      OR: [{ username: params.username }, { phone: params.phone }],
-    },
-  });
-
-  if (existingUser) {
-    return prisma.user.update({
-      where: { id: existingUser.id },
-      data: {
-        name: params.name,
-        username: params.username,
-        phone: params.phone,
-        password: passwordHash,
-        role: params.role,
-      },
-    });
-  }
-
-  return prisma.user.create({
-    data: {
-      name: params.name,
-      username: params.username,
-      phone: params.phone,
-      password: passwordHash,
-      role: params.role,
-    },
-  });
+  const key = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${key}`;
 }
 
 async function main() {
-  const admin = await upsertUserAccount({
-    name: process.env.ADMIN_NAME || "SHWE MART Admin",
-    username: process.env.ADMIN_USERNAME || "admin",
-    phone: process.env.ADMIN_PHONE || "09999999999",
-    password: process.env.ADMIN_PASSWORD || "Admin@1234",
-    role: Role.ADMIN,
+  const adminPasswordHash = hashPassword("Admin@1234");
+  const customerPasswordHash = hashPassword("Customer@1234");
+
+  await prisma.user.upsert({
+    where: { username: "admin1" },
+    update: {
+      name: "System Admin",
+      phone: "09900000001",
+      password: adminPasswordHash,
+      role: Role.ADMIN,
+    },
+    create: {
+      name: "System Admin",
+      username: "admin1",
+      phone: "09900000001",
+      password: adminPasswordHash,
+      role: Role.ADMIN,
+    },
   });
 
-  const customer = await upsertUserAccount({
-    name: process.env.CUSTOMER_NAME || "Customer One",
-    username: process.env.CUSTOMER_USERNAME || "customer1",
-    phone: process.env.CUSTOMER_PHONE || "09111111111",
-    password: process.env.CUSTOMER_PASSWORD || "Customer@1234",
-    role: Role.CUSTOMER,
+  await prisma.user.upsert({
+    where: { username: "customer1" },
+    update: {
+      name: "Customer One",
+      phone: "09900000002",
+      password: customerPasswordHash,
+      role: Role.CUSTOMER,
+    },
+    create: {
+      name: "Customer One",
+      username: "customer1",
+      phone: "09900000002",
+      password: customerPasswordHash,
+      role: Role.CUSTOMER,
+    },
   });
 
-  console.log("Seeded accounts:", {
-    admin: { id: admin.id, username: admin.username, role: admin.role },
-    customer: { id: customer.id, username: customer.username, role: customer.role },
-  });
+  console.log("Seed completed successfully.");
 }
 
 main()
@@ -86,4 +69,5 @@ main()
   })
   .finally(async () => {
     await prisma.$disconnect();
+    await pool.end();
   });

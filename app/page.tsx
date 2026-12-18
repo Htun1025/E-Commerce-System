@@ -9,7 +9,7 @@ async function RootRedirect(): Promise<never> {
     redirect("/auth/login");
   }
 
-  redirect("/dashboard");
+  redirect("/auth/login");
 }
 
 export default function RootPage() {
