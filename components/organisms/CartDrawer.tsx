@@ -20,7 +20,7 @@ export function CartDrawer({
   const total = subtotal + deliveryFee;
 
   return (
-    <section className="bg-surface text-main border border-line rounded-card p-6 space-y-4">
+    <section className="bg-surface text-main border border-line rounded-card p-6 mt-2 space-y-2">
       <h1 className="text-xl font-bold text-main">Shopping Cart</h1>
 
       {items.length === 0 ? (

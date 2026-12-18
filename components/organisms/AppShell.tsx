@@ -10,7 +10,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
 
   if (isAuthRoute) {
     return (
-      <div className="min-h-screen w-full bg-slate-100 text-slate-800 flex items-center justify-center p-4 overflow-x-hidden">
+      <div className="min-h-screen w-full bg-slate-100 text-slate-800 flex items-center justify-center p-6 overflow-x-hidden">
         {children}
       </div>
     );

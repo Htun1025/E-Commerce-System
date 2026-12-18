@@ -11,6 +11,8 @@ import {
   ShoppingCart,
   Package,
   User,
+  LogOut,
+  ChevronUp,
 } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
 import { Button } from "@/components/atoms/Button";
@@ -29,13 +31,17 @@ function NavbarInner() {
   const { items } = useCart();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
   const isAdmin = String(user?.role || "").toUpperCase() === "ADMIN";
+  const hideCartInHeader =
+    pathname === "/profile" || pathname.startsWith("/profile/");
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { credentials: "include" })
       .then((res) => res.json())
       .then((json) => {
         if (active) {
@@ -52,27 +58,46 @@ function NavbarInner() {
 
   useEffect(() => {
     setDrawerOpen(false);
+    setProfileMenuOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!drawerOpen) {
+      setProfileMenuOpen(false);
+    }
+  }, [drawerOpen]);
+
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    setDrawerOpen(false);
-    router.refresh();
-    router.push("/auth/login");
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // Ignore network errors and clear client session state
+    } finally {
+      setUser(null);
+      setProfileMenuOpen(false);
+      setDrawerOpen(false);
+      router.replace("/auth/login");
+      router.refresh();
+      setLoggingOut(false);
+    }
   }
 
   return (
     <>
-      <header className="sticky top-0 z-30 w-full bg-surface/95 backdrop-blur border-b border-line">
-        <div className="w-full px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 w-full bg-surface/95 backdrop-blur border-line">
+        <div className="w-full px-4 sm:px-4 lg:px-8 h-11 flex items-center justify-between gap-3">
           {/* Left: Drawer Trigger + Brand */}
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Menu ဖွင့်ရန်"
-              className="min-h-10 min-w-10 rounded-btn bg-muted text-main border border-line hover:border-brand flex items-center justify-center transition shrink-0"
+              className="min-h-8 min-w-9 rounded-btn bg-muted text-main border border-line hover:border-brand flex items-center justify-center transition shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -86,14 +111,16 @@ function NavbarInner() {
             </Link>
           </div>
 
-          {/* Right: Auth + Cart */}
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href="/cart" className="shrink-0">
-              <Button variant="outline" className="min-h-10 whitespace-nowrap">
-                Cart ({totalQty})
-              </Button>
-            </Link>
-          </div>
+          {/* Right: Cart (hidden on /profile) */}
+          {!hideCartInHeader && (
+            <div className="flex items-center gap-2 shrink-0">
+              <Link href="/cart" className="shrink-0">
+                <Button variant="outline" className="min-h-9 whitespace-nowrap">
+                  Cart ({totalQty})
+                </Button>
+              </Link>
+            </div>
+          )}
         </div>
       </header>
 
@@ -107,31 +134,31 @@ function NavbarInner() {
       >
         <div
           onClick={() => setDrawerOpen(false)}
-          className="fixed inset-0 bg-black/20"
+          className="fixed inset-0 bg-black/10"
         />
 
         <aside
-          className={`fixed top-0 left-0 h-full w-[270px] max-w-[82vw] bg-surface text-main border-r border-line flex flex-col justify-between transition-transform duration-200 ease-out ${
+          className={`fixed top-0 left-0 h-dvh max-h-dvh w-[180px] max-w-[82vw] bg-surface text-main border-r border-line flex flex-col justify-between overflow-hidden transition-transform duration-200 ease-out ${
             drawerOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          <div>
-            <div className="h-14 px-4 border-b border-line flex items-center justify-between">
-              <div className="flex items-center gap-2 font-bold text-base text-main">
-                <span className="w-2.5 h-2.5 rounded-full bg-brand" />
+          <div className="flex flex-col min-h-0 flex-1">
+            <div className="h-14 shrink-0 px-4 border-line flex items-center justify-between">
+              <div className="flex items-center gap-2 font-bold text-sm text-main">
+                <span className="w-2 h-2 rounded-full bg-brand" />
                 <span>SHWE MART</span>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Menu ပိတ်ရန်"
-                className="min-h-10 min-w-10 rounded-btn bg-muted text-main border border-line hover:border-brand flex items-center justify-center transition"
+                className="min-h-7 min-w-6 rounded-btn bg-muted text-main border-line hover:border-brand flex items-center justify-center transition"
               >
-                <X className="w-4 h-4" />
+                <X className="w-6 h-4" />
               </button>
             </div>
 
-            <nav className="p-3 flex flex-col gap-1.5 text-sm">
+            <nav className="p-3 flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 text-sm">
               {isAdmin && (
                 <Link
                   href="/admin-dashboard"
@@ -172,35 +199,67 @@ function NavbarInner() {
                   ({totalQty})
                 </span>
               </Link>
-              {user && (
-                <Link
-                  href="/profile"
-                  onClick={() => setDrawerOpen(false)}
-                  className="min-h-11 px-3 py-2 rounded-btn text-main hover:bg-muted flex items-center gap-3 transition"
-                >
-                  <User className="w-4 h-4 text-subtle" />
-                  <span>Profile</span>
-                </Link>
-              )}
             </nav>
           </div>
 
-          <div className="p-3 border-t border-line">
+          <div className="shrink-0 p-3 bg-surface">
             {user ? (
               <div className="space-y-2">
-                <Link
-                  href="/profile"
-                  onClick={() => setDrawerOpen(false)}
-                  className="block px-2 text-xs text-subtle hover:text-main truncate transition"
-                >
-                  {user.name || user.username || user.phone}
-                </Link>
+                {profileMenuOpen && (
+                  <div
+                    role="menu"
+                    className="rounded-btn border border-line bg-muted/60 p-1.5 space-y-1"
+                  >
+                    <Link
+                      href="/profile"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        setDrawerOpen(false);
+                      }}
+                      className="flex items-center justify-between min-h-10 px-3 py-2 rounded-btn text-sm font-medium text-main hover:bg-surface transition"
+                    >
+                      <span>View</span>
+                      <span className="text-xs text-subtle">→</span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={loggingOut}
+                      onClick={handleLogout}
+                      className="w-full flex items-center justify-between min-h-10 px-3 py-2 rounded-btn text-sm font-medium text-danger hover:bg-surface disabled:opacity-60 transition"
+                    >
+                      <span className="flex items-center gap-2">
+                        <LogOut className="w-4 h-4" />
+                        <span>{loggingOut ? "Logging out..." : "Logout"}</span>
+                      </span>
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={handleLogout}
-                  className="w-full min-h-10 px-3 py-2 rounded-btn text-xs font-medium bg-muted text-main border border-line hover:border-brand transition"
+                  aria-expanded={profileMenuOpen}
+                  onClick={() => setProfileMenuOpen((prev) => !prev)}
+                  className="w-full flex items-center justify-between gap-2 min-h-11 px-3 py-2 rounded-btn border border-line bg-muted/40 hover:bg-muted transition text-left"
                 >
-                  Logout
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <User className="w-4 h-4 text-subtle shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-subtle truncate">
+                        {user.name || user.username || user.phone}
+                      </p>
+                      <p className="text-sm font-semibold text-main leading-tight">
+                        Profile
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronUp
+                    className={`w-4 h-4 text-subtle shrink-0 transition-transform ${
+                      profileMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
               </div>
             ) : (

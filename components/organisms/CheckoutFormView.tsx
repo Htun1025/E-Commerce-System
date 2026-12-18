@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { YANGON_TOWNSHIPS } from "@/data/townships";
 import { formatMMK } from "@/lib/formatCurrency";
@@ -11,6 +12,7 @@ interface CheckoutFormProps {
   items: CartItem[];
   subtotal: number;
   onOrderSuccess: () => void;
+  ordersPath?: string;
 }
 
 interface CheckoutFormValues {
@@ -26,7 +28,9 @@ export function CheckoutFormView({
   items,
   subtotal,
   onOrderSuccess,
+  ordersPath = "/orders",
 }: CheckoutFormProps) {
+  const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
 
@@ -83,8 +87,8 @@ export function CheckoutFormView({
 
       onOrderSuccess();
       reset();
-      setIsError(false);
-      setMessage(`အော်ဒါတင်ပြီးပါပြီ! Order Code: ${data.data.orderCode}`);
+      router.push(ordersPath);
+      router.refresh();
     } catch {
       setIsError(true);
       setMessage("Network error ဖြစ်နေပါသည်");
@@ -97,83 +101,147 @@ export function CheckoutFormView({
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="bg-surface text-main border border-line rounded-card p-6 space-y-4"
+      className="bg-surface text-main border border-line rounded-card p-3 space-y-3"
     >
-      <h2 className="text-xl font-bold text-main">Checkout</h2>
-
-      <div className="space-y-1">
-        <input
-          type="text"
-          placeholder="အမည်"
-          {...register("customerName", { required: "အမည် ထည့်သွင်းပါ" })}
-          className={inputClass}
-        />
-        {errors.customerName && (
-          <p className="text-xs text-danger">{errors.customerName.message}</p>
-        )}
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-bold text-main">Checkout</h2>
+        <span className="text-xs text-subtle">{items.length} မျိုး</span>
       </div>
 
-      <div className="space-y-1">
-        <input
-          type="tel"
-          placeholder="ဖုန်းနံပါတ် (09xxxxxxxxx)"
-          {...register("phone", {
-            required: "ဖုန်းနံပါတ် ထည့်သွင်းပါ",
-            minLength: { value: 7, message: "ဖုန်းနံပါတ် မမှန်ကန်ပါ" },
-          })}
-          className={inputClass}
-        />
-        {errors.phone && (
-          <p className="text-xs text-danger">{errors.phone.message}</p>
-        )}
+      {/* မှာထားတဲ့ ပစ္စည်းများ ပြန်လည်စစ်ဆေးရန် */}
+      <div className="rounded-xl border border-line bg-muted/40 p-3.5 space-y-3">
+        <p className="text-xs font-semibold text-main">
+          မှာယူမည့် ပစ္စည်းစာရင်း
+        </p>
+
+        <div className="divide-y divide-line">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="py-2 flex items-center justify-between gap-3 text-sm"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                {item.image ? (
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    className="h-11 w-11 rounded-lg object-cover bg-muted shrink-0"
+                  />
+                ) : (
+                  <div className="h-11 w-11 rounded-lg bg-muted flex items-center justify-center text-[10px] text-subtle shrink-0">
+                    No Img
+                  </div>
+                )}
+
+                <div className="min-w-0">
+                  <p className="font-medium text-main truncate">{item.name}</p>
+                  <p className="text-xs text-subtle">
+                    {formatMMK(item.price)} × {item.quantity}
+                  </p>
+                </div>
+              </div>
+
+              <span className="font-semibold text-main shrink-0">
+                {formatMMK(item.price * item.quantity)}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="pt-2 border-t border-line space-y-1 text-xs">
+          <div className="flex justify-between text-subtle">
+            <span>ပစ္စည်းတန်ဖိုး</span>
+            <span className="text-main font-medium">{formatMMK(subtotal)}</span>
+          </div>
+          <div className="flex justify-between text-subtle">
+            <span>ပို့ဆောင်ခ</span>
+            <span className="text-main font-medium">
+              {deliveryFee === 0 ? "Free" : formatMMK(deliveryFee)}
+            </span>
+          </div>
+          <div className="pt-1 flex justify-between text-sm font-bold text-main">
+            <span>စုစုပေါင်း</span>
+            <span>{formatMMK(total)}</span>
+          </div>
+        </div>
       </div>
 
-      <select {...register("township")} className={inputClass}>
-        {YANGON_TOWNSHIPS.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
-
-      <div className="space-y-1">
-        <textarea
-          rows={2}
-          placeholder="လမ်း / အိမ်အမှတ် / အသေးစိတ်လိပ်စာ"
-          {...register("address", { required: "လိပ်စာ ထည့်သွင်းပါ" })}
-          className={inputClass}
-        />
-        {errors.address && (
-          <p className="text-xs text-danger">{errors.address.message}</p>
-        )}
-      </div>
-
-      <select {...register("paymentMethod")} className={inputClass}>
-        <option value="KBZPAY">KBZPay</option>
-        <option value="WAVEPAY">WavePay</option>
-        <option value="COD">Cash on Delivery (COD)</option>
-      </select>
-
-      {paymentMethod !== "COD" && (
+      {/* Customer & Delivery Details */}
+      <div className="space-y-2 ">
         <div className="space-y-1">
           <input
             type="text"
-            placeholder="Transaction ID / လွှဲပြောင်းအမှတ်"
-            {...register("transactionId", {
-              validate: (value) =>
-                value && value.trim().length > 0
-                  ? true
-                  : "Transaction ID ထည့်သွင်းပါ",
+            placeholder="အမည်"
+            {...register("customerName", { required: "အမည် ထည့်သွင်းပါ" })}
+            className={inputClass}
+          />
+          {errors.customerName && (
+            <p className="text-xs text-danger">{errors.customerName.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <input
+            type="tel"
+            placeholder="ဖုန်းနံပါတ် (09xxxxxxxxx)"
+            {...register("phone", {
+              required: "ဖုန်းနံပါတ် ထည့်သွင်းပါ",
+              minLength: { value: 7, message: "ဖုန်းနံပါတ် မမှန်ကန်ပါ" },
             })}
             className={inputClass}
           />
-          {errors.transactionId && (
-            <p className="text-xs text-danger">
-              {errors.transactionId.message}
-            </p>
+          {errors.phone && (
+            <p className="text-xs text-danger">{errors.phone.message}</p>
           )}
         </div>
-      )}
+
+        <select {...register("township")} className={inputClass}>
+          {YANGON_TOWNSHIPS.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+
+        <div className="space-y-1">
+          <textarea
+            rows={2}
+            placeholder="လမ်း / အိမ်အမှတ် / အသေးစိတ်လိပ်စာ"
+            {...register("address", { required: "လိပ်စာ ထည့်သွင်းပါ" })}
+            className={inputClass}
+          />
+          {errors.address && (
+            <p className="text-xs text-danger">{errors.address.message}</p>
+          )}
+        </div>
+
+        <select {...register("paymentMethod")} className={inputClass}>
+          <option value="KBZPAY">KBZPay</option>
+          <option value="WAVEPAY">WavePay</option>
+          <option value="COD">Cash on Delivery (COD)</option>
+        </select>
+
+        {paymentMethod !== "COD" && (
+          <div className="space-y-1">
+            <input
+              type="text"
+              placeholder="Transaction ID / လွှဲပြောင်းအမှတ်"
+              {...register("transactionId", {
+                validate: (value) =>
+                  value && value.trim().length > 0
+                    ? true
+                    : "Transaction ID ထည့်သွင်းပါ",
+              })}
+              className={inputClass}
+            />
+            {errors.transactionId && (
+              <p className="text-xs text-danger">
+                {errors.transactionId.message}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
 
       <Button type="submit" disabled={isSubmitting} className="w-full">
         {isSubmitting ? "တင်နေပါသည်..." : `မှာယူမည် (${formatMMK(total)})`}

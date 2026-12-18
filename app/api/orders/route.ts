@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getCurrentUser } from '@/lib/auth';
 
 export async function GET() {
   try {
@@ -23,6 +24,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const currentUser = await getCurrentUser();
     const body = await request.json();
     const {
       customerName,
@@ -43,6 +45,11 @@ export async function POST(request: Request) {
 
     const order = await db.$transaction(async (tx) => {
       let subtotal = 0;
+      const verifiedItems: {
+        productId: string;
+        quantity: number;
+        price: number;
+      }[] = [];
 
       for (const item of items) {
         const product = await tx.product.findUnique({
@@ -54,6 +61,11 @@ export async function POST(request: Request) {
         }
 
         subtotal += product.price * item.quantity;
+        verifiedItems.push({
+          productId: product.id,
+          quantity: item.quantity,
+          price: product.price,
+        });
 
         await tx.product.update({
           where: { id: item.productId },
@@ -66,22 +78,24 @@ export async function POST(request: Request) {
       return tx.order.create({
         data: {
           orderCode: `ORD-${Date.now().toString().slice(-6)}`,
+          userId: currentUser?.id ?? null,
           customerName,
           phone,
           township,
           address,
           paymentMethod,
           transactionId: transactionId || null,
+          deliveryFee,
           totalAmount: subtotal + deliveryFee,
           items: {
-            create: items.map((i: { productId: string; quantity: number; price: number }) => ({
-              productId: i.productId,
-              quantity: i.quantity,
-              price: i.price,
-            })),
+            create: verifiedItems,
           },
         },
-        include: { items: true },
+        include: {
+          items: {
+            include: { product: true },
+          },
+        },
       });
     });
 

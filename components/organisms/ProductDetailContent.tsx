@@ -128,7 +128,7 @@ export function ProductDetailContent() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Link
         href="/store"
         className="inline-block text-sm text-subtle hover:text-main"
@@ -136,7 +136,7 @@ export function ProductDetailContent() {
         ← ပစ္စည်းစာရင်းသို့ ပြန်သွားရန်
       </Link>
 
-      <div className="bg-surface text-main border border-line rounded-card p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="bg-surface text-main border border-line rounded-card p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-muted rounded-btn overflow-hidden flex items-center justify-center h-80">
           {product.image && !imgError ? (
             <img
@@ -177,9 +177,15 @@ export function ProductDetailContent() {
               {!isOutOfStock ? "ခြင်းတောင်းထဲထည့်မည်" : "ပစ္စည်းကုန်နေပါသည်"}
             </Button>
             {addedNotice && (
-              <p className="text-xs text-success font-medium">
-                ခြင်းတောင်းထဲ ထည့်ပြီးပါပြီ။
-              </p>
+              <div className="flex items-center justify-between gap-2 text-xs text-success font-medium">
+                <span>ခြင်းတောင်းထဲ ထည့်ပြီးပါပြီ။</span>
+                <Link
+                  href="/cart"
+                  className="text-brand underline hover:opacity-80"
+                >
+                  ခြင်းတောင်းကြည့်မည် →
+                </Link>
+              </div>
             )}
           </div>
         </div>

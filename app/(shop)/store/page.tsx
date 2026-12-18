@@ -24,7 +24,7 @@ async function ProductsList() {
 
 export default function StorePage() {
   return (
-    <main className="max-w-7xl mx-auto px-4 py-4">
+    <main className="max-w-full mx-auto px-7 py-2">
       <div className="mb-8">
         <h1 className="text-lg font-bold text-main">SHWE MART Online Store</h1>
         <p className="text-subtle text-sm mt-1">

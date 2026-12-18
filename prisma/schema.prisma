@@ -59,6 +59,7 @@ model Order {
     address       String
     paymentMethod PaymentMethod
     transactionId String?
+    deliveryFee   Int           @default(0)
     totalAmount   Int
     status        OrderStatus   @default(PENDING)
     items         OrderItem[]

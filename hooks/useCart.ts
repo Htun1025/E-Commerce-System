@@ -20,18 +20,20 @@ export interface AddCartInput {
 }
 
 const CART_STORAGE_KEY = "shwemart_cart_cache_v1";
+const CART_SYNC_EVENT = "shwemart:cart-updated";
 
-function normalizeItem(raw: any): CartItem | null {
+function normalizeItem(raw: unknown): CartItem | null {
   if (!raw || typeof raw !== "object") return null;
-  const pid = String(raw.productId || raw.id || "").trim();
+  const obj = raw as Record<string, unknown>;
+  const pid = String(obj.productId || obj.id || "").trim();
   if (!pid) return null;
   return {
     id: pid,
     productId: pid,
-    name: String(raw.name || ""),
-    price: Number(raw.price || 0),
-    quantity: Math.max(1, Number(raw.quantity || 1)),
-    image: raw.image ?? null,
+    name: String(obj.name || ""),
+    price: Number(obj.price || 0),
+    quantity: Math.max(1, Number(obj.quantity || 1)),
+    image: (obj.image as string | null | undefined) ?? null,
   };
 }
 
@@ -48,10 +50,13 @@ function readCachedCart(): CartItem[] {
   }
 }
 
-function writeCachedCart(items: CartItem[]) {
+function writeCachedCart(items: CartItem[], emit = true) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    if (emit) {
+      window.dispatchEvent(new CustomEvent(CART_SYNC_EVENT, { detail: items }));
+    }
   } catch {
     // Ignore storage write errors
   }
@@ -64,77 +69,126 @@ export function useCart() {
   useEffect(() => {
     setItems(readCachedCart());
     setHydrated(true);
-  }, []);
 
-  useEffect(() => {
-    if (hydrated) {
-      writeCachedCart(items);
-    }
-  }, [items, hydrated]);
+    const handleSync = (event: Event) => {
+      const customEvent = event as CustomEvent<CartItem[]>;
+      const nextItems = Array.isArray(customEvent.detail)
+        ? customEvent.detail
+        : readCachedCart();
 
-  const addItem = useCallback((input: AddCartInput, qty = 1) => {
-    const pid = String(input.productId || input.id || "").trim();
-    if (!pid) return;
+      queueMicrotask(() => {
+        setItems(nextItems);
+      });
+    };
 
-    setItems((prev) => {
-      const idx = prev.findIndex((i) => i.productId === pid || i.id === pid);
-      if (idx > -1) {
-        const next = [...prev];
-        next[idx] = {
-          ...next[idx],
-          quantity: next[idx].quantity + qty,
-        };
-        return next;
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === CART_STORAGE_KEY) {
+        queueMicrotask(() => {
+          setItems(readCachedCart());
+        });
       }
-      return [
-        ...prev,
-        {
-          id: pid,
-          productId: pid,
-          name: input.name,
-          price: Number(input.price || 0),
-          quantity: qty,
-          image: input.image ?? null,
-        },
-      ];
-    });
+    };
+
+    window.addEventListener(CART_SYNC_EVENT, handleSync);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener(CART_SYNC_EVENT, handleSync);
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
-  const removeItem = useCallback((idOrProductId: string) => {
-    setItems((prev) =>
-      prev.filter(
-        (item) => item.id !== idOrProductId && item.productId !== idOrProductId
-      )
-    );
-  }, []);
+  const commitCart = useCallback(
+    (updater: (prev: CartItem[]) => CartItem[]) => {
+      const base = items.length > 0 ? items : readCachedCart();
+      const next = updater(base);
+      setItems(next);
+      writeCachedCart(next, true);
+    },
+    [items],
+  );
 
-  const updateQuantity = useCallback((idOrProductId: string, quantity: number) => {
-    setItems((prev) => {
-      if (quantity <= 0) {
-        return prev.filter(
-          (item) => item.id !== idOrProductId && item.productId !== idOrProductId
+  const addItem = useCallback(
+    (input: AddCartInput, qty = 1) => {
+      const pid = String(input.productId || input.id || "").trim();
+      if (!pid) return;
+      const safeQty = Math.max(1, Number(qty || 1));
+
+      commitCart((prev) => {
+        const idx = prev.findIndex(
+          (i) => i.productId === pid || i.id === pid,
         );
-      }
-      return prev.map((item) =>
-        item.id === idOrProductId || item.productId === idOrProductId
-          ? { ...item, quantity }
-          : item
+        if (idx > -1) {
+          const next = [...prev];
+          next[idx] = {
+            ...next[idx],
+            quantity: next[idx].quantity + safeQty,
+          };
+          return next;
+        }
+        return [
+          ...prev,
+          {
+            id: pid,
+            productId: pid,
+            name: input.name,
+            price: Number(input.price || 0),
+            quantity: safeQty,
+            image: input.image ?? null,
+          },
+        ];
+      });
+    },
+    [commitCart],
+  );
+
+  const removeItem = useCallback(
+    (idOrProductId: string) => {
+      commitCart((prev) =>
+        prev.filter(
+          (item) =>
+            item.id !== idOrProductId && item.productId !== idOrProductId,
+        ),
       );
-    });
-  }, []);
+    },
+    [commitCart],
+  );
+
+  const updateQuantity = useCallback(
+    (idOrProductId: string, quantity: number) => {
+      commitCart((prev) => {
+        if (quantity <= 0) {
+          return prev.filter(
+            (item) =>
+              item.id !== idOrProductId && item.productId !== idOrProductId,
+          );
+        }
+        return prev.map((item) =>
+          item.id === idOrProductId || item.productId === idOrProductId
+            ? { ...item, quantity }
+            : item,
+        );
+      });
+    },
+    [commitCart],
+  );
 
   const clearCart = useCallback(() => {
-    setItems([]);
-  }, []);
+    commitCart(() => []);
+  }, [commitCart]);
 
   const subtotal = useMemo(
-    () => items.reduce((sum, item) => sum + Number(item.price || 0) * item.quantity, 0),
-    [items]
+    () =>
+      items.reduce(
+        (sum, item) => sum + Number(item.price || 0) * item.quantity,
+        0,
+      ),
+    [items],
   );
 
   const totalQuantity = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity, 0),
-    [items]
+    [items],
   );
 
   return {
