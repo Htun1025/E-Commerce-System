@@ -1,0 +1,14 @@
+{
+  "categories": [
+    { "id": "food", "label": "Food", "aliases": ["foods"] },
+    { "id": "fruit", "label": "Fruit", "aliases": ["fruid", "fruits"] },
+    { "id": "fashion", "label": "Fashion", "aliases": ["clothing", "apparel"] },
+    { "id": "electronics", "label": "Electronics", "aliases": ["gadget", "gadgets"] },
+    { "id": "groceries", "label": "Groceries", "aliases": ["grocery"] },
+    { "id": "beverages", "label": "Beverages", "aliases": ["drinks", "drink"] },
+    { "id": "home", "label": "Home", "aliases": ["household"] },
+    { "id": "beauty", "label": "Beauty", "aliases": ["skincare", "cosmetics"] },
+    { "id": "sports", "label": "Sports", "aliases": ["fitness"] },
+    { "id": "books", "label": "Books", "aliases": ["book"] }
+  ]
+}
