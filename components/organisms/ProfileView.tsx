@@ -34,6 +34,7 @@ export interface ProfileUserInfo {
 
 export interface RecentOrderItem {
   id: string;
+  userId?: string | null;
   status: string;
   totalAmount: number;
   createdAt: string;
@@ -62,6 +63,10 @@ function normalizeOrders(raw: unknown): RecentOrderItem[] {
       if (!id) return null;
       return {
         id,
+        userId:
+          obj.userId === null || obj.userId === undefined
+            ? null
+            : String(obj.userId),
         status: String(obj.status ?? "PENDING"),
         totalAmount: Number(obj.totalAmount ?? obj.total ?? 0),
         createdAt: String(obj.createdAt ?? new Date().toISOString()),
@@ -87,30 +92,43 @@ export function ProfileView({
   const [activeSection, setActiveSection] = useState<ActiveSection>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  const [orders, setOrders] = useState<RecentOrderItem[]>(recentOrders);
+  const [orders, setOrders] = useState<RecentOrderItem[]>(() =>
+    isAdmin
+      ? recentOrders.slice(0, 5)
+      : recentOrders
+          .filter((o) => !o.userId || o.userId === initialUser.id)
+          .slice(0, 5),
+  );
   const [loadingOrders, setLoadingOrders] = useState(false);
 
-  const fetchLatestOrders = useCallback(async (signal?: AbortSignal) => {
-    setLoadingOrders(true);
-    try {
-      const res = await fetch("/api/orders?limit=5", {
-        credentials: "include",
-        cache: "no-store",
-        signal,
-      });
-      if (!res.ok) return;
-      const json = await res.json();
-      setOrders(normalizeOrders(json));
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") {
-        // Keep existing orders on transient network errors
+  const fetchLatestOrders = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoadingOrders(true);
+      try {
+        const res = await fetch("/api/orders?limit=5", {
+          credentials: "include",
+          cache: "no-store",
+          signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const normalized = normalizeOrders(json);
+        const ownedOrders = isAdmin
+          ? normalized
+          : normalized.filter((o) => !o.userId || o.userId === initialUser.id);
+        setOrders(ownedOrders);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          // Keep existing orders on transient network errors
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setLoadingOrders(false);
+        }
       }
-    } finally {
-      if (!signal?.aborted) {
-        setLoadingOrders(false);
-      }
-    }
-  }, []);
+    },
+    [initialUser.id, isAdmin],
+  );
 
   useEffect(() => {
     if (isAdmin) return;

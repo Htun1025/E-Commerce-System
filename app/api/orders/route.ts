@@ -2,18 +2,63 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 
-export async function GET() {
+function normalizePhone(phone?: string | null) {
+  return String(phone ?? '').replace(/\D/g, '');
+}
+
+export async function GET(request: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: 'Login အရင် ဝင်ရောက်ပါ' },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const scope = searchParams.get('scope');
+    const rawLimit = Number(searchParams.get('limit') || 0);
+    const take =
+      Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(Math.trunc(rawLimit), 50)
+        : undefined;
+
+    const isAdmin = String(user.role || '').toUpperCase() === 'ADMIN';
+    const wantAllAdminOrders = isAdmin && scope === 'admin';
+    const userPhoneNorm = normalizePhone(user.phone);
+
     const orders = await db.order.findMany({
+      where: wantAllAdminOrders
+        ? undefined
+        : {
+            OR: [
+              { userId: user.id },
+              ...(userPhoneNorm
+                ? [{ AND: [{ userId: null }, { phone: user.phone }] }]
+                : []),
+            ],
+          },
       include: {
         items: {
           include: { product: true },
         },
       },
       orderBy: { createdAt: 'desc' },
+      ...(take ? { take } : {}),
     });
 
-    return NextResponse.json({ success: true, data: orders });
+    const filtered = wantAllAdminOrders
+      ? orders
+      : orders.filter(
+          (o) =>
+            o.userId === user.id ||
+            (!o.userId &&
+              userPhoneNorm &&
+              normalizePhone(o.phone) === userPhoneNorm)
+        );
+
+    return NextResponse.json({ success: true, data: filtered });
   } catch {
     return NextResponse.json(
       { success: false, message: 'Failed to load orders' },

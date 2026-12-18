@@ -16,23 +16,34 @@ export function OrderHistorySection() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function fetchOrders() {
       try {
-        const res = await fetch("/api/orders");
+        const res = await fetch("/api/orders", {
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
         const json = await res.json();
         if (!res.ok || !json.success) {
           setError(json.message || "အော်ဒါစာရင်း ယူမရပါ");
           return;
         }
-        setOrders(json.data);
-      } catch {
-        setError("Network error ဖြစ်နေပါသည်");
+        setOrders(Array.isArray(json.data) ? json.data : []);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setError("Network error ဖြစ်နေပါသည်");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
     fetchOrders();
+    return () => controller.abort();
   }, []);
 
   if (loading) {
