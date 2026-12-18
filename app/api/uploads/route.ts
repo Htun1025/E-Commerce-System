@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
+import { put } from "@vercel/blob";
 import crypto from "crypto";
 
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -38,20 +37,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const uploadDir = path.join(process.cwd(), "public", "uploads");
-    await mkdir(uploadDir, { recursive: true });
-
-    const fileName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-    const filePath = path.join(uploadDir, fileName);
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-    await writeFile(filePath, buffer);
+    const fileName = `products/${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
+    const blob = await put(fileName, file, {
+      access: "public",
+      contentType: file.type,
+    });
 
     return NextResponse.json({
       success: true,
-      url: `/uploads/${fileName}`,
+      url: blob.url,
     });
-  } catch {
+  } catch (err) {
+    console.error("Upload error:", err);
     return NextResponse.json(
       { success: false, message: "ပုံတင်ခြင်း မအောင်မြင်ပါ" },
       { status: 500 },
