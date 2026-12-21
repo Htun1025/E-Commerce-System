@@ -1,11 +1,25 @@
+export interface OrderItemRecord {
+  id: string;
+  quantity: number;
+  price: number;
+  product?: {
+    name?: string;
+    image?: string;
+  };
+}
+
 export interface OrderRecord {
   id: string;
   orderCode: string;
   customerName: string;
   phone: string;
   township: string;
+  address?: string | null;
+  paymentMethod?: string | null;
+  deliveryFee?: number | null;
   totalAmount: number;
   status: string;
+  items?: OrderItemRecord[];
 }
 
 export interface ProductRecord {
