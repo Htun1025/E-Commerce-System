@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import crypto from "crypto";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 const ALLOWED_TYPES = new Map<string, string>([
   ["image/jpeg", ".jpg"],
@@ -40,19 +43,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = process.env.BLOB_READ_WRITE_TOKEN;
-    if (!token) {
-      return NextResponse.json(
-        { success: false, message: "BLOB_READ_WRITE_TOKEN မရှိသေးပါ" },
-        { status: 500 },
-      );
-    }
-
     const fileName = `products/${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
     const blob = await put(fileName, file, {
       access: "public",
       contentType: mime,
-      token,
     });
 
     return NextResponse.json({
