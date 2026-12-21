@@ -34,6 +34,7 @@ model User {
     role      Role     @default(CUSTOMER)
     orders    Order[]
     createdAt DateTime @default(now())
+    cart      Cart?
 }
 
 model Product {
@@ -46,6 +47,7 @@ model Product {
     image       String
     orderItems  OrderItem[]
     createdAt   DateTime    @default(now())
+    cartItems   CartItem[]
 }
 
 model Order {
@@ -74,4 +76,24 @@ model OrderItem {
     product   Product @relation(fields: [productId], references: [id])
     quantity  Int
     price     Int
+}
+
+model Cart {
+    id        String     @id @default(cuid())
+    userId    String     @unique
+    user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+    items     CartItem[]
+    updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+    id        String   @id @default(cuid())
+    cartId    String
+    cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+    productId String
+    product   Product  @relation(fields: [productId], references: [id])
+    quantity  Int
+    createdAt DateTime @default(now())
+
+    @@unique([cartId, productId])
 }
