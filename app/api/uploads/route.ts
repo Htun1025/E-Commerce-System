@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import crypto from "crypto";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
