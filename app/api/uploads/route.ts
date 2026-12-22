@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import crypto from "crypto";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
 
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 const ALLOWED_TYPES = new Map<string, string>([
@@ -41,14 +43,32 @@ export async function POST(request: Request) {
     }
 
     const fileName = `products/${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-    const blob = await put(fileName, file, {
-      access: "public",
-      contentType: mime,
-    });
+    const hasBlobToken = Boolean(
+      process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_OIDC_TOKEN,
+    );
+
+    if (hasBlobToken) {
+      const blob = await put(fileName, file, {
+        access: "public",
+        contentType: mime,
+      });
+
+      return NextResponse.json({
+        success: true,
+        storage: "blob",
+        url: blob.url,
+      });
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const fullPath = path.join(process.cwd(), "public", "uploads", fileName);
+    await mkdir(path.dirname(fullPath), { recursive: true });
+    await writeFile(fullPath, buffer);
 
     return NextResponse.json({
       success: true,
-      url: blob.url,
+      storage: "local",
+      url: `/uploads/${fileName}`,
     });
   } catch (err) {
     console.error("Upload error:", err);
