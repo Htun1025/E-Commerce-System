@@ -28,13 +28,20 @@ export interface OrderDetailData {
   items?: OrderItemDetail[];
 }
 
-export function OrderDetailView({
-  order,
-  onBack,
-}: {
+interface OrderDetailViewProps {
   order: OrderDetailData;
   onBack: () => void;
-}) {
+  canConfirm?: boolean;
+  isConfirming?: boolean;
+  onConfirm?: (orderId: string) => void;
+}
+
+export function OrderDetailView({
+  order,
+  canConfirm = false,
+  isConfirming = false,
+  onConfirm,
+}: OrderDetailViewProps) {
   const itemsSubtotal =
     order.items?.reduce((sum, item) => sum + item.price * item.quantity, 0) ??
     0;
@@ -44,25 +51,29 @@ export function OrderDetailView({
   return (
     <section className="bg-surface text-main border border-line rounded-card p-3 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="rounded-btn border border-line bg-muted px-3 py-1.5 text-xs font-medium text-main hover:bg-surface transition"
-          >
-            ← ပြန်သွားမည်
-          </button>
-          <div>
-            <h2 className="text-base font-bold text-main">{order.orderCode}</h2>
-            <p className="text-xs text-subtle">
-              {new Date(order.createdAt).toLocaleString("en-GB")}
-            </p>
-          </div>
+        <div>
+          <h2 className="text-base font-bold text-main">အော်ဒါအသေးစိတ်</h2>
+          <p className="text-xs text-subtle">
+            {order.orderCode} ·{" "}
+            {new Date(order.createdAt).toLocaleString("en-GB")}
+          </p>
         </div>
 
-        <span className="px-3 py-1 rounded-btn text-xs font-semibold bg-muted text-brand border border-line">
-          {order.status}
-        </span>
+        <div className="flex items-center gap-2">
+          {canConfirm && onConfirm && (
+            <button
+              type="button"
+              disabled={isConfirming}
+              onClick={() => onConfirm(order.id)}
+              className="px-3 py-1 rounded-btn text-xs font-semibold bg-brand text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {isConfirming ? "Confirming..." : "Confirm"}
+            </button>
+          )}
+          <span className="px-3 py-1 rounded-btn text-xs font-semibold bg-muted text-brand border border-line">
+            {order.status}
+          </span>
+        </div>
       </div>
 
       {/* Atoms ဖြင့် ဖွဲ့စည်းထားသော Checkout User Info */}
