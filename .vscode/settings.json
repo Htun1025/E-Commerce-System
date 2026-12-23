@@ -4,6 +4,7 @@
     "**/node_modules/**",
     "**/.git/**",
     "**/bower_components/**",
-    "**/android/**"
+    "**/android/**",
+    "**/capacitor-cordova-android-plugins/**"
   ]
 }
