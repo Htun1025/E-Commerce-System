@@ -2,8 +2,20 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 
+class OutOfStockError extends Error {
+  constructor(public productName: string) {
+    super(`${productName} လက်ကျန်မလုံလောက်ပါ`);
+  }
+}
+
 function normalizePhone(phone?: string | null) {
   return String(phone ?? '').replace(/\D/g, '');
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  return code === 'P2002';
 }
 
 export async function GET(request: Request) {
@@ -88,65 +100,119 @@ export async function POST(request: Request) {
       );
     }
 
-    const order = await db.$transaction(async (tx) => {
-      let subtotal = 0;
-      const verifiedItems: {
-        productId: string;
-        quantity: number;
-        price: number;
-      }[] = [];
-
-      for (const item of items) {
-        const product = await tx.product.findUnique({
-          where: { id: item.productId },
-        });
-
-        if (!product || product.stock < item.quantity) {
-          throw new Error(`${product?.name || 'ပစ္စည်း'} လက်ကျန်မလုံလောက်ပါ`);
-        }
-
-        subtotal += product.price * item.quantity;
-        verifiedItems.push({
-          productId: product.id,
-          quantity: item.quantity,
-          price: product.price,
-        });
-
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { stock: { decrement: item.quantity } },
-        });
+    const mergedMap = new Map<string, number>();
+    for (const item of items) {
+      const productId = String(item?.productId ?? '').trim();
+      const quantity = Number(item?.quantity);
+      if (!productId || !Number.isInteger(quantity) || quantity <= 0) {
+        return NextResponse.json(
+          { success: false, message: 'ပစ္စည်းအရေအတွက် မမှန်ကန်ပါ' },
+          { status: 400 }
+        );
       }
+      mergedMap.set(productId, (mergedMap.get(productId) ?? 0) + quantity);
+    }
 
-      const deliveryFee = subtotal >= 100000 ? 0 : 3000;
+    const mergedItems = Array.from(mergedMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([productId, quantity]) => ({ productId, quantity }));
 
-      return tx.order.create({
-        data: {
-          orderCode: `ORD-${Date.now().toString().slice(-6)}`,
-          userId: currentUser?.id ?? null,
-          customerName,
-          phone,
-          township,
-          address,
-          paymentMethod,
-          transactionId: transactionId || null,
-          deliveryFee,
-          totalAmount: subtotal + deliveryFee,
-          items: {
-            create: verifiedItems,
-          },
-        },
-        include: {
-          items: {
-            include: { product: true },
-          },
-        },
-      });
-    });
+    let order = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        order = await db.$transaction(async (tx) => {
+          const products = await tx.product.findMany({
+            where: { id: { in: mergedItems.map((i) => i.productId) } },
+            select: { id: true, name: true, price: true },
+          });
+          const productMap = new Map(products.map((p) => [p.id, p]));
+
+          let subtotal = 0;
+          const verifiedItems: {
+            productId: string;
+            quantity: number;
+            price: number;
+          }[] = [];
+
+          for (const item of mergedItems) {
+            const product = productMap.get(item.productId);
+            if (!product) {
+              throw new OutOfStockError('ပစ္စည်း');
+            }
+
+            const updated = await tx.product.updateMany({
+              where: {
+                id: item.productId,
+                stock: { gte: item.quantity },
+              },
+              data: {
+                stock: { decrement: item.quantity },
+              },
+            });
+
+            if (updated.count === 0) {
+              throw new OutOfStockError(product.name);
+            }
+
+            subtotal += product.price * item.quantity;
+            verifiedItems.push({
+              productId: product.id,
+              quantity: item.quantity,
+              price: product.price,
+            });
+          }
+
+          const deliveryFee = subtotal >= 100000 ? 0 : 3000;
+          const randomSuffix = Math.floor(Math.random() * 1000)
+            .toString()
+            .padStart(3, '0');
+
+          return tx.order.create({
+            data: {
+              orderCode: `ORD-${Date.now().toString().slice(-6)}${randomSuffix}`,
+              userId: currentUser?.id ?? null,
+              customerName,
+              phone,
+              township,
+              address,
+              paymentMethod,
+              transactionId: transactionId || null,
+              deliveryFee,
+              totalAmount: subtotal + deliveryFee,
+              items: {
+                create: verifiedItems,
+              },
+            },
+            include: {
+              items: {
+                include: { product: true },
+              },
+            },
+          });
+        });
+        break;
+      } catch (error: unknown) {
+        if (error instanceof OutOfStockError) {
+          throw error;
+        }
+        if (isUniqueConstraintError(error) && attempt < 2) {
+          continue;
+        }
+        throw error;
+      }
+    }
 
     return NextResponse.json({ success: true, data: order }, { status: 201 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Order creation failed';
-    return NextResponse.json({ success: false, message }, { status: 400 });
+    if (error instanceof OutOfStockError) {
+      return NextResponse.json(
+        { success: false, code: 'OUT_OF_STOCK', message: error.message },
+        { status: 409 }
+      );
+    }
+
+    const message =
+      error instanceof Error ? error.message : 'Order creation failed';
+    return NextResponse.json({ success: false, message }, { status: 500 });
   }
 }
