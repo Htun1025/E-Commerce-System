@@ -116,7 +116,6 @@ export function ProductInventorySection({
           );
         })}
       </div>
-
       {filteredProducts.length === 0 ? (
         <p className="text-sm text-subtle">
           {selectedPresetFilter

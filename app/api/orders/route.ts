@@ -93,6 +93,23 @@ export async function POST(request: Request) {
       items,
     } = body;
 
+    const rawPhone = String (phone ?? '')
+        .trim()
+        .replace(/[\s-]/g, '');
+        const normalizedPhone = rawPhone.replace(/^(\+?959)/, '09');
+
+    if (!/^09\d{7,9}$/.test(normalizedPhone)){
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'ဖုန်းနံပတ်ကို 09 ဖြင့်စ၍ မှန်ကန်စွာ ထည့်ပါ'
+        },
+        {
+          status:400
+        }
+      );
+    }
+
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
         { success: false, message: 'ခြင်းတောင်းထဲတွင် ပစ္စည်းမရှိပါ' },
@@ -172,7 +189,7 @@ export async function POST(request: Request) {
               orderCode: `ORD-${Date.now().toString().slice(-6)}${randomSuffix}`,
               userId: currentUser?.id ?? null,
               customerName,
-              phone,
+              phone: normalizedPhone,
               township,
               address,
               paymentMethod,

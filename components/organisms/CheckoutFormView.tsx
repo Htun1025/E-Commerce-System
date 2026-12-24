@@ -24,6 +24,15 @@ interface CheckoutFormValues {
   transactionId?: string;
 }
 
+const MYANMAR_PHONE_REGEX = /^09\d{7,9}$/;
+
+function normalizeMyanmarPhone(phone: string): string {
+  return phone
+    .trim()
+    .replace(/[\s-]/g, "")
+    .replace(/^(\+?959)/, "09");
+}
+
 export function CheckoutFormView({
   items,
   subtotal,
@@ -66,16 +75,34 @@ export function CheckoutFormView({
       return;
     }
 
+    const normalizedPhone = normalizeMyanmarPhone(values.phone);
+    if (!MYANMAR_PHONE_REGEX.test(normalizedPhone)) {
+      setIsError(true);
+      setMessage("ဖုန်းနံပါတ်ကို 09 ဖြင့်စ၍ မှန်ကန်စွာ ထည့်ပါ");
+      return;
+    }
+
+    const payload = {
+      customerName: values.customerName.trim(),
+      phone: normalizedPhone,
+      township: values.township,
+      address: values.address.trim(),
+      paymentMethod: values.paymentMethod,
+      transactionId:
+        values.paymentMethod === "COD"
+          ? null
+          : values.transactionId?.trim() || null,
+      items: items.map((item) => ({
+        productId: item.id,
+        quantity: item.quantity,
+      })),
+    };
+
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...values,
-          transactionId:
-            values.paymentMethod === "COD" ? null : values.transactionId,
-          items,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
 
@@ -186,7 +213,9 @@ export function CheckoutFormView({
             placeholder="ဖုန်းနံပါတ် (09xxxxxxxxx)"
             {...register("phone", {
               required: "ဖုန်းနံပါတ် ထည့်သွင်းပါ",
-              minLength: { value: 7, message: "ဖုန်းနံပါတ် မမှန်ကန်ပါ" },
+              validate: (value) =>
+                MYANMAR_PHONE_REGEX.test(normalizeMyanmarPhone(value)) ||
+                "ဖုန်းနံပါတ်ကို 09 ဖြင့်စ၍ မှန်ကန်စွာ ထည့်ပါ",
             })}
             className={inputClass}
           />
